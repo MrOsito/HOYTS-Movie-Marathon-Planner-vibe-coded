@@ -98,7 +98,12 @@
 
         <div id="jsonTab" class="tab-panel is-active" role="tabpanel">
           <div class="panel-actions">
-            <span class="meta">Paste your scraped JSON array below. Permutations are always isolated per cinema.</span>
+            <span class="meta">
+              1. Install from <strong>Bookmarklet</strong> ·
+              2. Pick cinema(s) on <a href="https://www.hoyts.com.au/session-times" target="_blank" rel="noopener noreferrer" style="color:#9ec5ff;">HOYTS Session Times</a> ·
+              3. Click <strong>Scrape HOYTS</strong> ·
+              4. Paste JSON here (chains stay per cinema).
+            </span>
             <button type="button" class="btn-ghost" id="clearJsonBtn">Clear</button>
           </div>
           <textarea id="jsonInput" class="json-box" rows="8" placeholder='[{"id":"1","cinema":"Broadway","title":"Dune: Part Three","format":"IMAX","runtimeMins":150,"start":"2026-12-30T15:00:00"}]'></textarea>
