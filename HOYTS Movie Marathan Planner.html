@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HOYTS Movie Marathon Planner</title>
+  <style>
+    :root { --bg: #0f1115; --card: #181c24; --card-alt: #13171e; --text: #eef1f6; --muted: #9aa4b2; --accent: #5b8cff; --border: #2a3140; --frame: #3a4761; --good: #7ee787; --err: #ff7b72; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 24px; }
+    .wrap { max-width: 980px; margin: 0 auto; }
+    .top-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
+    .top-bar h1 { margin: 0; font-size: 26px; }
+    .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; background: var(--card); padding: 16px; border-radius: 12px; border: 1px solid var(--border); margin-top: 14px; }
+    label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--muted); }
+    input, select, button, textarea { background: #10131a; color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 9px 10px; font-size: 14px; }
+    button { background: var(--accent); border: none; font-weight: 600; cursor: pointer; align-self: end; }
+    .btn-ghost { background: #1e2533; border: 1px solid var(--frame); color: var(--text); padding: 6px 12px; font-size: 12px; font-weight: 500; border-radius: 7px; align-self: center; cursor: pointer; }
+    .bookmarklet-pill { display: inline-flex; align-items: center; gap: 8px; background: var(--accent); color: #fff; text-decoration: none; font-weight: 700; font-size: 14px; padding: 9px 14px; border-radius: 999px; cursor: grab; border: 1px solid #8ab0ff; }
+    .bookmarklet-pill:active { cursor: grabbing; }
+    .install-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 10px; }
+    .code-preview { width: 100%; min-height: 82px; box-sizing: border-box; font-family: ui-monospace, SFMono-Regular, monospace; font-size: 11px; color: var(--muted); margin-top: 8px; }
+    textarea.json-box { display: block; width: 100%; min-height: 150px; box-sizing: border-box; font-family: ui-monospace, SFMono-Regular, monospace; font-size: 12px; margin-top: 8px; }
+    .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 12px; }
+    .tab-btn { background: transparent; color: var(--muted); border: 1px solid transparent; border-bottom: none; border-radius: 8px 8px 0 0; padding: 8px 14px; font-size: 13px; font-weight: 600; cursor: pointer; margin-bottom: -1px; }
+    .tab-btn:hover { color: var(--text); }
+    .tab-btn.is-active { background: var(--card); color: var(--text); border-color: var(--border); border-bottom-color: var(--card); }
+    .tab-panel { display: none; }
+    .tab-panel.is-active { display: block; }
+    .panel-actions { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+    .panel { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; margin-top: 14px; }
+
+    /* Multipicker */
+    .multipicker { position: relative; }
+    .mp-trigger { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 8px; background: #10131a; color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 9px 10px; font-size: 14px; font-weight: 400; text-align: left; }
+    .mp-trigger-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .mp-menu { display: none; position: absolute; top: calc(100% + 6px); left: 0; right: 0; min-width: 260px; max-height: 320px; z-index: 30; background: #151922; border: 1px solid var(--frame); border-radius: 10px; box-shadow: 0 12px 28px rgba(0,0,0,0.45); padding: 10px; }
+    .multipicker.is-open .mp-menu { display: flex; flex-direction: column; gap: 8px; }
+    .mp-search { width: 100%; box-sizing: border-box; padding: 7px 9px; font-size: 13px; }
+    .mp-actions { display: flex; justify-content: space-between; gap: 6px; }
+    .mp-actions button { padding: 4px 8px; font-size: 11px; align-self: auto; }
+    .mp-list { overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding-right: 2px; }
+    .mp-item { flex-direction: row; align-items: center; gap: 8px; font-size: 13px; color: var(--text); padding: 5px 6px; border-radius: 6px; cursor: pointer; }
+    .mp-item:hover { background: #202736; }
+    .mp-item input { margin: 0; width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; }
+
+    .status-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-top: 14px; }
+    .status-actions { display: flex; gap: 8px; }
+    .cinema-frame { border: 1.5px solid var(--frame); border-radius: 14px; background: var(--card-alt); margin-top: 18px; overflow: hidden; }
+    .cinema-frame.first-frame { margin-top: 0; }
+    .cinema-header { list-style: none; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 12px 16px; background: #1e2533; cursor: pointer; user-select: none; }
+    .cinema-header::-webkit-details-marker { display: none; }
+    .cinema-frame[open] .cinema-header { border-bottom: 1px solid var(--frame); }
+    .cinema-header-left { display: flex; align-items: center; gap: 10px; }
+    .cinema-header-right { display: flex; align-items: center; gap: 8px; }
+    .chevron { display: inline-block; font-size: 12px; color: var(--muted); transition: transform 0.15s ease; }
+    .cinema-frame[open] .chevron { transform: rotate(90deg); }
+    .cinema-title { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: 0.01em; }
+    .cinema-count { background: #2a354b; color: #dbe7ff; border: 1px solid #445577; border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 600; }
+    .cinema-link { color: #9ec5ff; text-decoration: none; font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; border: 1px solid #355078; background: #172130; }
+    .cinema-link:hover { background: #213147; text-decoration: underline; }
+    .cinema-body { padding: 12px 16px 16px; }
+    .frame-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+    .frame-filter input { flex: 1 1 220px; padding: 7px 10px; font-size: 13px; }
+    .frame-filter .btn-ghost { padding: 7px 10px; }
+    .chain { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; margin-top: 10px; }
+    .chain.is-filtered-out { display: none; }
+    .chain-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 12px; margin-bottom: 8px; }
+    .leg { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px dashed #252b38; }
+    .leg:last-child { border-bottom: none; }
+    .leg-right { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .format-badge { background: #1d2938; color: #9ec5ff; border: 1px solid #355078; border-radius: 999px; padding: 2px 8px; font-size: 11px; font-weight: 600; margin-left: 6px; }
+    .book-link { color: #dce7ff; background: #23304a; border: 1px solid #3f5885; border-radius: 7px; padding: 3px 9px; font-size: 12px; font-weight: 600; text-decoration: none; }
+    .book-link:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .gap { color: var(--good); font-size: 13px; margin: 4px 0 2px 12px; }
+    .meta { color: var(--muted); font-size: 12px; }
+    .err { color: var(--err); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top-bar">
+      <h1>HOYTS Movie Marathon Planner</h1>
+    </div>
+
+    <details id="dataFrame" class="cinema-frame first-frame" open>
+      <summary class="cinema-header">
+        <div class="cinema-header-left">
+          <span class="chevron">▶</span>
+          <h2 class="cinema-title">Data Source</h2>
+        </div>
+        <span id="jsonCount" class="cinema-count">0 sessions</span>
+      </summary>
+      <div class="cinema-body">
+        <div class="tabs" role="tablist">
+          <button type="button" class="tab-btn is-active" role="tab" aria-selected="true" data-tab="jsonTab">Paste JSON</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="bookmarkletTab">Bookmarklet</button>
+        </div>
+
+        <div id="jsonTab" class="tab-panel is-active" role="tabpanel">
+          <div class="panel-actions">
+            <span class="meta">Paste your scraped JSON array below. Permutations are always isolated per cinema.</span>
+            <button type="button" class="btn-ghost" id="clearJsonBtn">Clear</button>
+          </div>
+          <textarea id="jsonInput" class="json-box" rows="8" placeholder='[{"id":"1","cinema":"Broadway","title":"Dune: Part Three","format":"IMAX","runtimeMins":150,"start":"2026-12-30T15:00:00"}]'></textarea>
+        </div>
+
+        <div id="bookmarkletTab" class="tab-panel" role="tabpanel">
+          <div class="install-row">
+            <a id="bookmarkletDragLink" class="bookmarklet-pill" href="#" title="Drag this button to your bookmarks bar">Scrape HOYTS</a>
+            <button type="button" class="btn-ghost" id="copyBookmarkletBtn">Copy bookmarklet code</button>
+            <span id="bookmarkletStatus" class="meta">Drag “Scrape HOYTS” to your bookmarks bar, or copy the code into a new bookmark.</span>
+          </div>
+          <textarea id="bookmarkletCode" class="code-preview" readonly aria-label="Bookmarklet code"></textarea>
+        </div>
+      </div>
+    </details>
+
+    <div class="controls">
+      <label>Cinema
+        <select id="cinemaFilter">
+          <option value="">All cinemas</option>
+        </select>
+      </label>
+      <label>Movies (Multipicker)
+        <div class="multipicker" id="movieMultipicker">
+          <button type="button" class="mp-trigger" id="mpTrigger" aria-expanded="false">
+            <span class="mp-trigger-text" id="mpTriggerText">All movies (wildcard)</span>
+            <span>▾</span>
+          </button>
+          <div class="mp-menu" id="mpMenu" role="listbox" aria-multiselectable="true">
+            <input type="search" class="mp-search" id="mpSearch" placeholder="Search movies..." />
+            <div class="mp-actions">
+              <button type="button" class="btn-ghost" id="mpSelectAll">Select visible</button>
+              <button type="button" class="btn-ghost" id="mpClear">Clear all</button>
+            </div>
+            <div class="mp-list" id="mpList"></div>
+          </div>
+        </div>
+      </label>
+      <label>Assumed Previews (mins)
+        <input type="number" id="previewMins" value="20" min="0" max="60" />
+      </label>
+      <label>Min Gap Between (mins)
+        <input type="number" id="minGap" value="5" min="-30" max="180" />
+      </label>
+      <label>Max Gap Between (mins)
+        <input type="number" id="maxGap" value="75" min="5" max="360" />
+      </label>
+      <label>Max Movies in Chain
+        <select id="maxLen">
+          <option value="2" selected>2 movies (Double feature)</option>
+          <option value="3">Up to 3 movies</option>
+          <option value="4">Up to 4 movies</option>
+        </select>
+      </label>
+      <label>Same Movie Allowed?
+        <select id="allowRepeat">
+          <option value="no" selected>No (distinct titles)</option>
+          <option value="yes">Yes</option>
+        </select>
+      </label>
+      <button type="button" id="calcBtn">Calculate</button>
+    </div>
+
+    <div class="status-bar">
+      <div id="status" class="meta"></div>
+      <div id="bulkActions" class="status-actions" style="display:none;">
+        <button type="button" class="btn-ghost" id="expandAllBtn">Expand all cinemas</button>
+        <button type="button" class="btn-ghost" id="collapseAllBtn">Collapse all cinemas</button>
+      </div>
+    </div>
+    <div id="results"></div>
+  </div>
+
+  <script>
+    const BOOKMARKLET_URI = "javascript:(()=>{const MONTHS={jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11};const pad=n=>String(n).padStart(2,'0');const fmt=dt=>`${dt.getFullYear()}-${pad(dt.getMonth()+1)}-${pad(dt.getDate())}`;const now=new Date();const sel=(document.querySelector('.date-slide__link.is-selected,[class*=\"date-slide\"] .is-selected')?.textContent||'').trim().toLowerCase();let d=fmt(now);if(sel==='tomorrow'){const t=new Date(now);t.setDate(t.getDate()+1);d=fmt(t);}else if(sel!=='today'){const m=sel.match(/\\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\\b.*?(\\d{1,2})|\\b(\\d{1,2})\\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\\b/i);if(m){const mo=MONTHS[(m[1]||m[4]).toLowerCase().slice(0,3)];const day=Number(m[2]||m[3]);let yr=now.getFullYear();if(now.getMonth()===11&&mo===0)yr+=1;d=`${yr}-${pad(mo+1)}-${pad(day)}`;}}const fallbackCinema=(document.querySelector('.widget__subheading-overflow')?.textContent||'').trim()||'Unspecified';const KNOWN=/\\b(IMAX|XTREME|LUX|DOLBY\\s*ATMOS|SCREENX|4DX|GOLD\\s*CLASS|VMAX|OC|CC|AFS|SEN)\\b/gi;const extractFormat=(el,blk,txt)=>{const attr=[el.getAttribute('data-experience'),el.getAttribute('data-format'),el.getAttribute('aria-label'),blk.getAttribute('data-experience')].filter(Boolean).join(' ');const hits=[...new Set([...txt.matchAll(KNOWN),...attr.matchAll(KNOWN)].map(x=>x[0].toUpperCase().replace(/\\s+/g,' ')))];if(hits.length)return hits.join(' · ');const cls=(el.className+' '+(el.parentElement?.className||'')).toLowerCase();if(/lux/.test(cls))return'LUX';if(/imax/.test(cls))return'IMAX';if(/xtreme/.test(cls))return'XTREME';return'Standard';};const seen=new Set(),s=[],cinemas=new Set();document.querySelectorAll('.movies-list__item,[data-movie],.movie-item,article').forEach((card,m)=>{const title=(card.querySelector('h1,h2,h3,[class*=\"title\"]:not(.sessions__heading)')?.textContent||'').replace(/\\s+/g,' ').trim();if(!title)return;const rm=card.textContent.match(/(\\d{2,3})\\s*mins?/i);const rt=rm?Number(rm[1]):120;const blocks=card.querySelectorAll('.sessions');if(blocks.length){blocks.forEach((blk,b)=>{const cinema=(blk.querySelector('h2.sessions__heading')?.textContent||fallbackCinema).replace(/\\s+/g,' ').trim();blk.querySelectorAll('a,button').forEach((e,i)=>{const txt=(e.textContent||'').replace(/\\s+/g,' ').trim();const x=txt.match(/(\\d{1,2}:\\d{2})\\s*(am|pm)?/i);if(!x)return;let[h,n]=x[1].split(':').map(Number);const p=(x[2]||'').toLowerCase();if(p==='pm'&&h<12)h+=12;if(p==='am'&&h===12)h=0;const start=`${d}T${pad(h)}:${pad(n)}:00`;const format=extractFormat(e,blk,txt);const href=e.tagName==='A'&&/^https?:\\/\\/www\\.hoyts\\.com\\.au\\//i.test(e.href)?e.href:'';const key=`${cinema.toLowerCase()}|${title.toLowerCase()}|${start}|${format.toLowerCase()}`;if(seen.has(key))return;seen.add(key);cinemas.add(cinema);s.push({id:`${m}-${b}-${i}`,cinema,title,format,runtimeMins:rt,start,bookingUrl:href});});});}});const j=JSON.stringify(s,null,2);navigator.clipboard.writeText(j).then(()=>alert(`Date: ${d}\\nCinemas: ${[...cinemas].join(', ')||fallbackCinema}\\nCopied ${s.length} unique sessions`)).catch(()=>prompt('Copy manually:',j));})();";
+
+    const bookmarkletDragLink = document.getElementById("bookmarkletDragLink");
+    const bookmarkletCode = document.getElementById("bookmarkletCode");
+    const bookmarkletStatus = document.getElementById("bookmarkletStatus");
+    const copyBookmarkletBtn = document.getElementById("copyBookmarkletBtn");
+
+    bookmarkletDragLink.setAttribute("href", BOOKMARKLET_URI);
+    bookmarkletDragLink.addEventListener("click", (e) => {
+      e.preventDefault();
+      bookmarkletStatus.textContent = "Drag “Scrape HOYTS” onto your bookmarks bar (clicking it here won't install it).";
+    });
+    bookmarkletCode.value = BOOKMARKLET_URI;
+    copyBookmarkletBtn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(BOOKMARKLET_URI);
+        bookmarkletStatus.textContent = "Copied bookmarklet code to clipboard.";
+      } catch {
+        bookmarkletCode.select();
+        bookmarkletStatus.textContent = "Selected code—press Ctrl/Cmd+C to copy.";
+      }
+    });
+
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const targetId = btn.dataset.tab;
+        document.querySelectorAll(".tab-btn").forEach((b) => {
+          const active = b === btn;
+          b.classList.toggle("is-active", active);
+          b.setAttribute("aria-selected", String(active));
+        });
+        document.querySelectorAll(".tab-panel").forEach((panel) => {
+          panel.classList.toggle("is-active", panel.id === targetId);
+        });
+      });
+    });
+
+    const jsonInput = document.getElementById("jsonInput");
+    const jsonCount = document.getElementById("jsonCount");
+    const clearJsonBtn = document.getElementById("clearJsonBtn");
+    const cinemaFilter = document.getElementById("cinemaFilter");
+    const multipicker = document.getElementById("movieMultipicker");
+    const mpTrigger = document.getElementById("mpTrigger");
+    const mpTriggerText = document.getElementById("mpTriggerText");
+    const mpSearch = document.getElementById("mpSearch");
+    const mpList = document.getElementById("mpList");
+    const bulkActions = document.getElementById("bulkActions");
+    const resultsEl = document.getElementById("results");
+
+    let selectedMovies = new Set();
+    let availableMovies = [];
+
+    const escapeHtml = (str) => String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+
+    const cinemaSlug = (cinema) => {
+      const cleaned = String(cinema || "")
+        .toLowerCase()
+        .replace(/^hoyts\s+/i, "")
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "");
+      return cleaned || "session-times";
+    };
+
+    const getCinemaUrl = (cinema) => {
+      const slug = cinemaSlug(cinema);
+      return slug === "session-times"
+        ? "https://www.hoyts.com.au/session-times"
+        : `https://www.hoyts.com.au/cinemas/${slug}`;
+    };
+
+    const getBookingUrl = (session) => {
+      const raw = (session.bookingUrl || "").trim();
+      if (/^https:\/\/www\.hoyts\.com\.au\//i.test(raw)) return raw;
+      return getCinemaUrl(session.cinema);
+    };
+
+    const toMin = (iso) => {
+      const d = new Date(iso);
+      return d.getHours() * 60 + d.getMinutes();
+    };
+
+    const fmtTime = (mins) => {
+      const m = ((mins % 1440) + 1440) % 1440;
+      const h24 = Math.floor(m / 60);
+      const period = h24 >= 12 ? "PM" : "AM";
+      const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+      const r = String(m % 60).padStart(2, "0");
+      return `${h12}:${r} ${period}`;
+    };
+
+    function updateJsonCount() {
+      const rawText = jsonInput.value.trim();
+      if (!rawText) {
+        jsonCount.textContent = "0 sessions";
+        return;
+      }
+      try {
+        const parsed = JSON.parse(rawText);
+        if (Array.isArray(parsed)) {
+          jsonCount.textContent = `${parsed.length} session${parsed.length === 1 ? "" : "s"}`;
+        } else {
+          jsonCount.textContent = "Invalid JSON";
+        }
+      } catch {
+        jsonCount.textContent = "Invalid JSON";
+      }
+    }
+
+    function dedupeSessions(rawList) {
+      const seen = new Set();
+      const out = [];
+      for (const s of rawList) {
+        if (!s || !s.title || !s.start || !s.runtimeMins) continue;
+        if (isNaN(new Date(s.start).getTime())) continue;
+        const cinema = (s.cinema || "Unspecified").trim();
+        const title = s.title.trim();
+        const format = (s.format || "Standard").trim();
+        const start = s.start.trim();
+        const bookingUrl = typeof s.bookingUrl === "string" ? s.bookingUrl.trim() : "";
+        const key = `${cinema.toLowerCase()}|${title.toLowerCase()}|${start}|${format.toLowerCase()}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        out.push({ cinema, title, format, runtimeMins: Number(s.runtimeMins), start, bookingUrl });
+      }
+      return out;
+    }
+
+    function updateMultipickerLabel() {
+      const activeSelected = availableMovies.filter(m => selectedMovies.has(m));
+      if (activeSelected.length === 0) {
+        mpTriggerText.textContent = "All movies (wildcard)";
+      } else if (activeSelected.length === 1) {
+        mpTriggerText.textContent = activeSelected[0];
+      } else {
+        mpTriggerText.textContent = `${activeSelected.length} movies selected`;
+      }
+    }
+
+    function renderMultipickerList() {
+      const term = mpSearch.value.trim().toLowerCase();
+      const matches = availableMovies.filter(m => !term || m.toLowerCase().includes(term));
+      if (matches.length === 0) {
+        mpList.innerHTML = `<div class="meta" style="padding:6px;">No matching movies</div>`;
+        return;
+      }
+      mpList.innerHTML = matches.map(title => {
+        const checked = selectedMovies.has(title) ? "checked" : "";
+        return `<label class="mp-item">
+          <input type="checkbox" value="${escapeHtml(title)}" ${checked} />
+          <span>${escapeHtml(title)}</span>
+        </label>`;
+      }).join("");
+    }
+
+    function syncFilters(uniqueSessions) {
+      const prevCinema = cinemaFilter.value;
+      const cinemas = [...new Set(uniqueSessions.map(s => s.cinema))].sort((a, b) => a.localeCompare(b));
+      cinemaFilter.innerHTML = `<option value="">All cinemas (${cinemas.length})</option>` +
+        cinemas.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+      const activeCinema = cinemas.includes(prevCinema) ? prevCinema : "";
+      cinemaFilter.value = activeCinema;
+
+      const scopedSessions = activeCinema
+        ? uniqueSessions.filter(s => s.cinema === activeCinema)
+        : uniqueSessions;
+      availableMovies = [...new Set(scopedSessions.map(s => s.title))].sort((a, b) => a.localeCompare(b));
+      selectedMovies = new Set([...selectedMovies].filter(t => availableMovies.includes(t)));
+      renderMultipickerList();
+      updateMultipickerLabel();
+    }
+
+    function buildPermutationsForCinema(sessions, { previewMins, minGap, maxGap, maxLen, allowRepeat, allowedMovies }) {
+      const scoped = allowedMovies.size > 0
+        ? sessions.filter(s => allowedMovies.has(s.title))
+        : sessions;
+
+      const enriched = scoped
+        .map(s => {
+          const startMin = toMin(s.start);
+          const endMin = startMin + s.runtimeMins + previewMins;
+          return { ...s, startMin, endMin };
+        })
+        .sort((a, b) => a.startMin - b.startMin);
+
+      const chains = [];
+      const MAX_CHAINS = 2000;
+
+      function dfs(current, usedTitles) {
+        if (chains.length >= MAX_CHAINS) return;
+        if (current.length >= 2) chains.push([...current]);
+        if (current.length >= maxLen) return;
+
+        const last = current[current.length - 1].session;
+        for (const next of enriched) {
+          if (chains.length >= MAX_CHAINS) return;
+          if (!allowRepeat && usedTitles.has(next.title)) continue;
+          const gap = next.startMin - last.endMin;
+          if (gap >= minGap && gap <= maxGap) {
+            current.push({ session: next, gapBefore: gap });
+            usedTitles.add(next.title);
+            dfs(current, usedTitles);
+            usedTitles.delete(next.title);
+            current.pop();
+          }
+        }
+      }
+
+      for (const first of enriched) {
+        if (chains.length >= MAX_CHAINS) break;
+        dfs([{ session: first, gapBefore: null }], new Set([first.title]));
+      }
+
+      return chains.sort((a, b) => a[0].session.startMin - b[0].session.startMin);
+    }
+
+    function applyFrameFilter(frame) {
+      const input = frame.querySelector(".frame-movie-filter");
+      const emptyMsg = frame.querySelector(".frame-filter-empty");
+      const statusEl = frame.querySelector(".frame-filter-status");
+      const chains = [...frame.querySelectorAll(".chain")];
+      if (!input || chains.length === 0) return;
+
+      const query = input.value.trim().toLowerCase();
+      let shown = 0;
+
+      for (const chain of chains) {
+        const titles = (chain.dataset.titles || "").toLowerCase();
+        const match = !query || titles.includes(query);
+        chain.classList.toggle("is-filtered-out", !match);
+        if (match) shown += 1;
+      }
+
+      if (statusEl) {
+        statusEl.textContent = query ? `${shown} / ${chains.length} shown` : `${chains.length} shown`;
+      }
+      if (emptyMsg) {
+        emptyMsg.style.display = shown === 0 ? "block" : "none";
+      }
+    }
+
+    function renderGroupedResults(grouped, selectedCinema, allowedMovies) {
+      const status = document.getElementById("status");
+      status.classList.remove("err");
+
+      const totalChains = grouped.reduce((sum, g) => sum + g.chains.length, 0);
+      const parts = [`${grouped.length} cinema${grouped.length === 1 ? "" : "s"}`];
+      if (selectedCinema) parts.push(`Filtered: ${selectedCinema}`);
+      if (allowedMovies.size > 0) parts.push(`Movies: ${allowedMovies.size} selected`);
+      status.textContent = `${parts.join(" · ")} · ${totalChains} valid combinations.`;
+      bulkActions.style.display = grouped.length > 0 ? "flex" : "none";
+
+      if (grouped.length === 0) {
+        resultsEl.innerHTML = `<div class="panel"><div class="meta">No sessions matched your selection.</div></div>`;
+        return;
+      }
+
+      resultsEl.innerHTML = grouped.map(({ cinema, chains }) => {
+        const renderedChains = chains.slice(0, 200);
+        const cinemaUrl = escapeHtml(getCinemaUrl(cinema));
+        const cardsHtml = renderedChains.length === 0
+          ? `<div class="meta">No combinations matched your current movie selection or gap settings at ${escapeHtml(cinema)}.</div>`
+          : `<div class="frame-filter">
+              <input type="search" class="frame-movie-filter" placeholder="Filter combinations in ${escapeHtml(cinema)} by movie title..." aria-label="Filter combinations by movie title" />
+              <button type="button" class="btn-ghost frame-filter-clear">Clear</button>
+              <span class="meta frame-filter-status">${renderedChains.length} shown</span>
+            </div>` +
+            renderedChains.map((chain, idx) => {
+              const titlesAttr = escapeHtml(chain.map(item => item.session.title).join(" || "));
+              const legsHtml = chain.map((item, i) => {
+                const s = item.session;
+                const bookUrl = escapeHtml(getBookingUrl(s));
+                const gapLine = i > 0
+                  ? `<div class="gap">↳ Time between movies: ${item.gapBefore} mins</div>`
+                  : "";
+                return `${gapLine}<div class="leg">
+                  <div>
+                    <strong>${escapeHtml(s.title)}</strong>
+                    <span class="format-badge">${escapeHtml(s.format || "Standard")}</span>
+                  </div>
+                  <div class="leg-right">
+                    <span>${fmtTime(s.startMin)} → ${fmtTime(s.endMin)} (${s.runtimeMins}m + previews)</span>
+                    <a class="book-link" href="${bookUrl}" target="_blank" rel="noopener noreferrer" title="Book at ${escapeHtml(s.cinema)}">Book ↗</a>
+                  </div>
+                </div>`;
+              }).join("");
+
+              return `<div class="chain" data-titles="${titlesAttr}">
+                <div class="chain-head">
+                  <span>#${idx + 1} · ${chain.length} movie${chain.length === 1 ? "" : "s"}</span>
+                  <span>${escapeHtml(cinema)}</span>
+                </div>
+                ${legsHtml}
+              </div>`;
+            }).join("") +
+            `<div class="meta frame-filter-empty" style="display:none; margin-top:10px;">No combinations in ${escapeHtml(cinema)} match that movie filter.</div>`;
+
+        return `<details class="cinema-frame" open>
+          <summary class="cinema-header">
+            <div class="cinema-header-left">
+              <span class="chevron">▶</span>
+              <h2 class="cinema-title">${escapeHtml(cinema)}</h2>
+            </div>
+            <div class="cinema-header-right">
+              <a class="cinema-link" href="${cinemaUrl}" target="_blank" rel="noopener noreferrer">Cinema page ↗</a>
+              <span class="cinema-count">${chains.length} combination${chains.length === 1 ? "" : "s"}</span>
+            </div>
+          </summary>
+          <div class="cinema-body">${cardsHtml}</div>
+        </details>`;
+      }).join("");
+    }
+
+    function run() {
+      const status = document.getElementById("status");
+      updateJsonCount();
+      try {
+        const rawText = jsonInput.value.trim();
+        if (!rawText) throw new Error("Paste your JSON in the box above first.");
+        const parsed = JSON.parse(rawText);
+        if (!Array.isArray(parsed)) throw new Error("Expected a JSON array.");
+
+        const unique = dedupeSessions(parsed);
+        syncFilters(unique);
+
+        const selectedCinema = cinemaFilter.value;
+        const allowedMovies = new Set([...selectedMovies].filter(t => availableMovies.includes(t)));
+
+        const byCinema = new Map();
+        for (const s of unique) {
+          if (selectedCinema && s.cinema !== selectedCinema) continue;
+          if (!byCinema.has(s.cinema)) byCinema.set(s.cinema, []);
+          byCinema.get(s.cinema).push(s);
+        }
+
+        const opts = {
+          previewMins: Number(document.getElementById("previewMins").value || 0),
+          minGap: Number(document.getElementById("minGap").value || 0),
+          maxGap: Number(document.getElementById("maxGap").value || 75),
+          maxLen: Number(document.getElementById("maxLen").value || 2),
+          allowRepeat: document.getElementById("allowRepeat").value === "yes",
+          allowedMovies
+        };
+
+        const grouped = [...byCinema.entries()]
+          .sort((a, b) => a[0].localeCompare(b[0]))
+          .map(([cinema, sessions]) => ({
+            cinema,
+            chains: buildPermutationsForCinema(sessions, opts)
+          }));
+
+        renderGroupedResults(grouped, selectedCinema, allowedMovies);
+      } catch (err) {
+        status.classList.add("err");
+        status.textContent = `Error: ${err.message}`;
+        bulkActions.style.display = "none";
+        resultsEl.innerHTML = "";
+      }
+    }
+
+    mpTrigger.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const open = multipicker.classList.toggle("is-open");
+      mpTrigger.setAttribute("aria-expanded", String(open));
+      if (open) mpSearch.focus();
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!multipicker.contains(e.target)) {
+        multipicker.classList.remove("is-open");
+        mpTrigger.setAttribute("aria-expanded", "false");
+      }
+    });
+
+    mpSearch.addEventListener("input", renderMultipickerList);
+
+    mpList.addEventListener("change", (e) => {
+      const cb = e.target.closest('input[type="checkbox"]');
+      if (!cb) return;
+      if (cb.checked) selectedMovies.add(cb.value);
+      else selectedMovies.delete(cb.value);
+      updateMultipickerLabel();
+      run();
+    });
+
+    document.getElementById("mpSelectAll").addEventListener("click", () => {
+      const term = mpSearch.value.trim().toLowerCase();
+      availableMovies
+        .filter(m => !term || m.toLowerCase().includes(term))
+        .forEach(m => selectedMovies.add(m));
+      renderMultipickerList();
+      updateMultipickerLabel();
+      run();
+    });
+
+    document.getElementById("mpClear").addEventListener("click", () => {
+      selectedMovies.clear();
+      renderMultipickerList();
+      updateMultipickerLabel();
+      run();
+    });
+
+    clearJsonBtn.addEventListener("click", () => {
+      jsonInput.value = "";
+      selectedMovies.clear();
+      availableMovies = [];
+      renderMultipickerList();
+      updateMultipickerLabel();
+      updateJsonCount();
+      document.getElementById("status").textContent = "";
+      bulkActions.style.display = "none";
+      resultsEl.innerHTML = "";
+      jsonInput.focus();
+    });
+
+    resultsEl.addEventListener("input", (e) => {
+      if (!e.target.classList.contains("frame-movie-filter")) return;
+      const frame = e.target.closest(".cinema-frame");
+      if (frame) applyFrameFilter(frame);
+    });
+
+    resultsEl.addEventListener("click", (e) => {
+      if (!e.target.classList.contains("frame-filter-clear")) return;
+      const frame = e.target.closest(".cinema-frame");
+      const input = frame?.querySelector(".frame-movie-filter");
+      if (frame && input) {
+        input.value = "";
+        applyFrameFilter(frame);
+        input.focus();
+      }
+    });
+
+    document.getElementById("calcBtn").addEventListener("click", run);
+    cinemaFilter.addEventListener("change", run);
+    jsonInput.addEventListener("input", updateJsonCount);
+    jsonInput.addEventListener("paste", () => setTimeout(run, 50));
+    document.getElementById("expandAllBtn").addEventListener("click", () => {
+      resultsEl.querySelectorAll(".cinema-frame").forEach(el => { el.open = true; });
+    });
+    document.getElementById("collapseAllBtn").addEventListener("click", () => {
+      resultsEl.querySelectorAll(".cinema-frame").forEach(el => { el.open = false; });
+    });
+  </script>
+</body>
+</html>
